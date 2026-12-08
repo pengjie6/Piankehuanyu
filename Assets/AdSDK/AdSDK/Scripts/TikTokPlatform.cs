@@ -597,13 +597,13 @@ public class TikTokPlatform : IAdPlatform
         // 通用分享
         JsonData shareJson = new JsonData();
         shareJson["channel"] = "video";
-        shareJson["title"] = "片刻欢愉轻松游玩，堵车也能轻松闯关！";
+        shareJson["title"] = "闯境跨越险阻，一路跨过重重险阻！";
         shareJson["extra"] = new JsonData();
         shareJson["extra"]["videoPath"] = "/xxx/xxx.mp4";//录屏分享的话，路径是 OnRecordComplete 拿到的路径
         JsonData videoTopics = new JsonData();
         videoTopics.SetJsonType(JsonType.Array);
-        videoTopics.Add("片刻欢愉轻松游玩");
-        videoTopics.Add("拥堵突围");
+        videoTopics.Add("跨越险阻");
+        videoTopics.Add("闯境跨越险阻");
         shareJson["extra"]["videoTopics"] = videoTopics;
         shareJson["extra"]["hashtag_list"] = videoTopics;
 

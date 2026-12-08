@@ -215,8 +215,8 @@ public class PaiHangBang : MonoBehaviour
             // 构建分享参数
             JsonData shareData = new JsonData()
             {
-                ["title"] = "快来试试这款有趣的游戏！",
-                ["content"] = "我在SaveMyPet中取得了高分，快来挑战我吧！",
+                ["title"] = "快来试试闯境跨越险阻！",
+                ["content"] = "我在闯境跨越险阻中跨越了重重险阻，快来挑战我吧！",
                 ["imageUrl"] = "", // 分享图片URL
                 ["shareType"] = 0 // 分享类型：0-图文分享
             };

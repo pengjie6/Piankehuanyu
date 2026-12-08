@@ -22,7 +22,9 @@ public class SkipLevelDialog : MonoBehaviour
     private Text descText;     // panel/award/tips
 
     private string defaultDesc;
-    private Color defaultDescColor = Color.white;
+    // 换皮后弹窗底板是深蓝紫，文字统一用高对比亮白蓝，避免深色字看不清
+    private static readonly Color ReadableText = new Color(0.92f, 0.95f, 1f, 1f);
+    private Color defaultDescColor = ReadableText;
     private Coroutine hintCoroutine;
 
     public static bool IsOpen
@@ -108,18 +110,26 @@ public class SkipLevelDialog : MonoBehaviour
         }
 
         LayoutButton(btnBack, -210f, "返回", 38);
-        LayoutButton(btnCoin, 0f, GameEconomy.SkipLevelCost + "金币", 32);
+        LayoutButton(btnCoin, 0f, GameEconomy.SkipLevelCost + "星辉", 32);
         LayoutButton(btnAd, 210f, "看广告", 36);
 
         if (titleText != null)
         {
-            titleText.text = "跳过本关";
+            titleText.text = "跨越此境";
+            titleText.color = ReadableText;
+            titleText.fontSize = 40;
+        }
+
+        if (valueText != null)
+        {
+            valueText.color = ReadableText;
         }
 
         if (descText != null)
         {
             descText.fontSize = 34;
-            defaultDescColor = descText.color;
+            descText.color = ReadableText;
+            defaultDescColor = ReadableText;
         }
 
         if (btnAd != null)
@@ -148,7 +158,7 @@ public class SkipLevelDialog : MonoBehaviour
         if (descText != null)
         {
             descText.color = defaultDescColor;
-            descText.text = "花 " + GameEconomy.SkipLevelCost + " 金币跳过本关";
+            descText.text = "耗 " + GameEconomy.SkipLevelCost + " 星辉跨越此境";
             defaultDesc = descText.text;
         }
     }
@@ -166,7 +176,7 @@ public class SkipLevelDialog : MonoBehaviour
             return;
         }
 
-        ShowHint("金币不足，看广告可以免费跳过");
+        ShowHint("星辉不足，看广告可以免费跨越");
     }
 
     private void OnClickAd()
@@ -212,7 +222,7 @@ public class SkipLevelDialog : MonoBehaviour
     private IEnumerator HintRoutine(string message)
     {
         descText.text = message;
-        descText.color = new Color(1f, 0.36f, 0.36f, 1f);
+        descText.color = new Color(1f, 0.55f, 0.45f, 1f);
 
         yield return new WaitForSecondsRealtime(1.8f);
 
@@ -285,6 +295,7 @@ public class SkipLevelDialog : MonoBehaviour
         {
             text.text = label;
             text.fontSize = fontSize;
+            text.color = ReadableText;
 
             // 文字原本为了避开左侧图标而向右偏了 17.8，图标隐藏后归零，重新铺满居中
             RectTransform textRect = text.transform as RectTransform;
