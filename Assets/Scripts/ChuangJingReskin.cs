@@ -243,6 +243,7 @@ public static class ChuangJingReskin
             }
             tmp.color = BrightenForDarkUI(tmp.color);
             ImproveReadability(tmp);
+            ShrinkTmpToFitParent(tmp);
             return;
         }
 
@@ -260,6 +261,127 @@ public static class ChuangJingReskin
                 legacy.fontSize = 26;
             }
         }
+    }
+
+    /// <summary>
+    /// 换皮文案比原文长（如「撞车啦！」→「闯关受阻！」），
+    /// 部分标题会超出父级横幅被裁切。这里按世界坐标比较文字与父容器宽度，
+    /// 超宽就逐步缩小字号，直到放得下或到达下限。
+    /// </summary>
+    private static void ShrinkTmpToFitParent(TMP_Text tmp)
+    {
+        float parentWorldWidth = GetContainerWorldWidth(tmp);
+        if (tmp.fontSize <= 14f || parentWorldWidth <= 0f)
+        {
+            return;
+        }
+
+        float textWorldWidth = tmp.preferredWidth * tmp.transform.lossyScale.x;
+        if (textWorldWidth <= parentWorldWidth * 0.94f)
+        {
+            return;
+        }
+
+        for (int i = 0; i < 24 && tmp.fontSize > 14f; i++)
+        {
+            tmp.fontSize *= 0.93f;
+            tmp.ForceMeshUpdate(false, false);
+            textWorldWidth = tmp.preferredWidth * tmp.transform.lossyScale.x;
+            if (textWorldWidth <= parentWorldWidth * 0.94f)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 兜底巡检：弹窗标题（如「闯关受阻！」「险阻已跨越！」）是激活后才可见的，
+    /// 注入时机可能赶不上。驱动器每秒调一次本方法，只处理当前可见的超宽标题，
+    /// TMP 与旧版 Text 都覆盖，超宽就逐步压字号，避免左右被裁。
+    /// </summary>
+    internal static void FixVisibleTitleOverflow()
+    {
+        TMP_Text[] tmpTexts = Resources.FindObjectsOfTypeAll<TMP_Text>();
+        for (int i = 0; i < tmpTexts.Length; i++)
+        {
+            TMP_Text tmp = tmpTexts[i];
+            if (tmp == null || !tmp.gameObject.scene.IsValid()
+                || !tmp.gameObject.activeInHierarchy
+                || string.IsNullOrEmpty(tmp.text)
+                || !IsTitleContent(tmp.text))
+            {
+                continue;
+            }
+
+            ShrinkTmpToFitParent(tmp);
+        }
+
+        Text[] legacyTexts = Resources.FindObjectsOfTypeAll<Text>();
+        for (int i = 0; i < legacyTexts.Length; i++)
+        {
+            Text text = legacyTexts[i];
+            if (text == null || !text.gameObject.scene.IsValid()
+                || !text.gameObject.activeInHierarchy
+                || string.IsNullOrEmpty(text.text)
+                || !IsTitleContent(text.text))
+            {
+                continue;
+            }
+
+            float containerWorldWidth = GetContainerWorldWidth(text);
+            if (containerWorldWidth <= 0f || text.fontSize <= 16)
+            {
+                continue;
+            }
+
+            // 中日韩全角字符宽约等于字号，用字数粗估行宽
+            float estimatedWidth = text.text.Length * text.fontSize * text.transform.lossyScale.x;
+            while (estimatedWidth > containerWorldWidth * 0.94f && text.fontSize > 16)
+            {
+                text.fontSize = Mathf.Max(16, Mathf.FloorToInt(text.fontSize * 0.93f));
+                estimatedWidth = text.text.Length * text.fontSize * text.transform.lossyScale.x;
+            }
+        }
+    }
+
+    private static bool IsTitleContent(string content)
+    {
+        return content.Contains("受阻")
+            || content.Contains("险阻已跨越")
+            || content.Contains("解锁新挑战");
+    }
+
+    /// <summary>
+    /// 取文字的可用容器宽度（世界单位）：优先用父容器；
+    /// 父容器缺失或近乎全屏时，退回画布宽度的一定比例兜底。
+    /// </summary>
+    private static float GetContainerWorldWidth(Graphic graphic)
+    {
+        float parentWidth = 0f;
+        RectTransform parent = graphic.transform.parent as RectTransform;
+        if (parent != null && parent.rect.width > 0f)
+        {
+            parentWidth = parent.rect.width * parent.lossyScale.x;
+        }
+
+        float canvasWidth = 0f;
+        Canvas canvas = graphic.canvas;
+        if (canvas != null)
+        {
+            RectTransform canvasRect = canvas.transform as RectTransform;
+            if (canvasRect != null && canvasRect.rect.width > 0f)
+            {
+                canvasWidth = canvasRect.rect.width * canvasRect.lossyScale.x;
+            }
+        }
+
+        if (canvasWidth > 0f && (parentWidth <= 0f || parentWidth >= canvasWidth * 0.95f))
+        {
+            // 父容器近乎全屏，对标题而言没有约束意义，按画布宽度兜底
+            return canvasWidth * 0.86f;
+        }
+
+        return parentWidth;
     }
 
     /// <summary>
@@ -409,6 +531,13 @@ public static class ChuangJingReskin
             Apply();
             StartCoroutine(ApplyLater(0.5f));
             StartCoroutine(ApplyLater(2f));
+            InvokeRepeating(nameof(PeriodicGuard), 1f, 1f);
+        }
+
+        /// <summary>每秒轻量巡检一次，兜底修激活后才可见的超宽弹窗标题。</summary>
+        private void PeriodicGuard()
+        {
+            FixVisibleTitleOverflow();
         }
 
         private IEnumerator ApplyLater(float delay)
