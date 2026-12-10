@@ -142,6 +142,7 @@ public static class ChuangJingReskin
 
         ApplyWorldTint();
         FixOverflowingText();
+        FitVisibleShortTexts();
     }
 
     /// <summary>
@@ -260,6 +261,70 @@ public static class ChuangJingReskin
             {
                 legacy.fontSize = 26;
             }
+        }
+    }
+
+    /// <summary>
+    /// 短文本（如金币计数「114」）的 TMP 常带大 margin（结算面板里左右各 90），
+    /// 实际可用宽度只有十几单位。强行提号后会换行并上下溢出容器。
+    /// 这里按「矩形宽 - 左右 margin」做单行压缩：超宽就逐步压字号，直到放得下。
+    /// </summary>
+    private static void FitTmpOneLine(TMP_Text tmp)
+    {
+        string content = tmp.text;
+        if (string.IsNullOrEmpty(content) || content.IndexOf('\n') >= 0 || content.Length > 8)
+        {
+            return;
+        }
+
+        RectTransform rect = tmp.rectTransform;
+        if (rect == null)
+        {
+            return;
+        }
+
+        float available = rect.rect.width - tmp.margin.x - tmp.margin.z;
+        if (available <= 0f)
+        {
+            available = rect.rect.width;
+        }
+
+        if (available <= 0f || tmp.fontSize <= 10f)
+        {
+            return;
+        }
+
+        for (int i = 0; i < 20 && tmp.fontSize > 10f; i++)
+        {
+            if (tmp.preferredWidth <= available * 0.94f)
+            {
+                return;
+            }
+            tmp.fontSize *= 0.9f;
+            tmp.ForceMeshUpdate(false, false);
+        }
+    }
+
+    /// <summary>
+    /// 对当前所有可见的短文本做一次单行压缩巡检：
+    /// 覆盖运行时才更新内容的计数器（金币总数随游戏进程变化）。
+    /// </summary>
+    internal static void FitVisibleShortTexts()
+    {
+        TMP_Text[] tmpTexts = Resources.FindObjectsOfTypeAll<TMP_Text>();
+        for (int i = 0; i < tmpTexts.Length; i++)
+        {
+            TMP_Text tmp = tmpTexts[i];
+            if (tmp == null || !tmp.gameObject.scene.IsValid()
+                || !tmp.gameObject.activeInHierarchy
+                || string.IsNullOrEmpty(tmp.text)
+                || tmp.text.IndexOf('\n') >= 0
+                || tmp.text.Length > 8)
+            {
+                continue;
+            }
+
+            FitTmpOneLine(tmp);
         }
     }
 
@@ -538,6 +603,7 @@ public static class ChuangJingReskin
         private void PeriodicGuard()
         {
             FixVisibleTitleOverflow();
+            FitVisibleShortTexts();
         }
 
         private IEnumerator ApplyLater(float delay)
