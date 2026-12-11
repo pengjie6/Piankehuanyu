@@ -110,7 +110,7 @@ public class SkipLevelDialog : MonoBehaviour
         }
 
         LayoutButton(btnBack, -210f, "返回", 38);
-        LayoutButton(btnCoin, 0f, GameEconomy.SkipLevelCost + "星辉", 32);
+        LayoutButton(btnCoin, 0f, GameEconomy.SkipLevelCost + "浪币", 32);
         LayoutButton(btnAd, 210f, "看广告", 36);
 
         if (titleText != null)
@@ -158,7 +158,7 @@ public class SkipLevelDialog : MonoBehaviour
         if (descText != null)
         {
             descText.color = defaultDescColor;
-            descText.text = "耗 " + GameEconomy.SkipLevelCost + " 星辉跨越此境";
+            descText.text = "耗 " + GameEconomy.SkipLevelCost + " 浪币跃过此浪";
             defaultDesc = descText.text;
         }
     }
@@ -176,7 +176,7 @@ public class SkipLevelDialog : MonoBehaviour
             return;
         }
 
-        ShowHint("星辉不足，看广告可以免费跨越");
+        ShowHint("浪币不足，看广告可以免费跃过");
     }
 
     private void OnClickAd()

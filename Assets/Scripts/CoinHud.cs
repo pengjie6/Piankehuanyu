@@ -13,11 +13,12 @@ public class CoinHud : MonoBehaviour
 {
     private static CoinHud instance;
 
-    // 尺寸与位置：和「看广告领奖励」「跳过本关」排在同一水平线上，居中不遮挡
-    private const float PanelWidth = 206f;
-    private const float PanelHeight = 64f;
-    private const float OffsetX = 100f;    // 相对屏幕顶边中心向右
-    private const float OffsetY = -124f;   // 相对屏幕顶边向下
+    // 尺寸与位置：贴屏幕左上角（喇叭正下方），用绝对锚点，跟画布宽度无关。
+    // 之前用「顶边中心 + 偏移」，一旦画布的参考分辨率和竖屏不一致就会算偏，压到「跃过此浪」上。
+    private const float PanelWidth = 236f;
+    private const float PanelHeight = 74f;
+    private const float OffsetX = 20f;      // 距屏幕左边
+    private const float OffsetY = -104f;    // 距屏幕顶边（喇叭图标下方）
 
     private Text valueText;
     private GameManager manager;
@@ -25,21 +26,35 @@ public class CoinHud : MonoBehaviour
 
     public static void Ensure(GameObject context)
     {
-        if (instance != null || context == null)
+        // 编辑器里每次重新编译都会把静态 instance 清空，旧的 CoinHud 对象却还挂在常驻 Canvas 上，
+        // 于是又建一个新的 —— 屏幕上就出现两条金币条（旧的压在「跃过此浪」按钮上）。
+        // 这里先按「是否挂在 HUD 画布上」判定，把多余的清掉，保证全局只有一条。
+        CoinHud[] existing = Object.FindObjectsOfType<CoinHud>(true);
+        Canvas hud = FindHudCanvas(context);
+        if (hud == null)
         {
             return;
         }
 
-        Canvas canvas = FindHudCanvas(context);
-        if (canvas == null)
+        for (int i = 0; i < existing.Length; i++)
         {
-            Debug.LogWarning("[金币HUD] 找不到 Canvas，金币显示未创建");
-            return;
+            CoinHud other = existing[i];
+            if (other == null)
+            {
+                continue;
+            }
+            bool sameCanvas = other.transform.parent == hud.transform;
+            if (other == instance && sameCanvas)
+            {
+                return;   // 已经有一条挂在正确的画布上
+            }
+            Object.Destroy(other.gameObject);
         }
+        instance = null;
 
         GameObject go = new GameObject("CoinHud", typeof(RectTransform));
-        go.layer = canvas.gameObject.layer;
-        go.transform.SetParent(canvas.transform, false);
+        go.layer = hud.gameObject.layer;
+        go.transform.SetParent(hud.transform, false);
 
         instance = go.AddComponent<CoinHud>();
         instance.Build();
@@ -47,25 +62,25 @@ public class CoinHud : MonoBehaviour
 
     /// <summary>
     /// UIManager 自己是挂在 MANAGERS_AND_UI 根节点下的，根节点不在任何 Canvas 里，
-    /// 所以不能直接往上找。改用「跳过本关」按钮所在的 Canvas（就是游戏 HUD 那一层），
-    /// 再退化为场景里第一个可见的 Overlay Canvas。
+    /// 所以不能直接往上找。改为优先用「跳过本关」按钮所在的 Canvas（就是游戏 HUD 那一层，
+    /// 竖屏 1080 宽）—— 用错画布会让金币条跑到「跃过此浪」按钮上。
     /// </summary>
     private static Canvas FindHudCanvas(GameObject context)
     {
-        Canvas canvas = context.GetComponentInParent<Canvas>();
-        if (canvas != null)
-        {
-            return canvas;
-        }
-
         GameObject skipBtn = GameObject.Find("SkipLevelBtn");
         if (skipBtn != null)
         {
-            canvas = skipBtn.GetComponentInParent<Canvas>();
-            if (canvas != null)
+            Canvas hudCanvas = skipBtn.GetComponentInParent<Canvas>();
+            if (hudCanvas != null)
             {
-                return canvas;
+                return hudCanvas;
             }
+        }
+
+        Canvas canvas = context != null ? context.GetComponentInParent<Canvas>() : null;
+        if (canvas != null)
+        {
+            return canvas;
         }
 
         foreach (Canvas c in Object.FindObjectsOfType<Canvas>())
@@ -116,9 +131,9 @@ public class CoinHud : MonoBehaviour
         }
 
         RectTransform self = transform as RectTransform;
-        self.anchorMin = new Vector2(0.5f, 1f);
-        self.anchorMax = new Vector2(0.5f, 1f);
-        self.pivot = new Vector2(0.5f, 0.5f);
+        self.anchorMin = new Vector2(0f, 1f);
+        self.anchorMax = new Vector2(0f, 1f);
+        self.pivot = new Vector2(0f, 1f);
         self.anchoredPosition = new Vector2(OffsetX, OffsetY);
         self.sizeDelta = new Vector2(PanelWidth, PanelHeight);
 
@@ -138,8 +153,8 @@ public class CoinHud : MonoBehaviour
             iconRect.anchorMin = new Vector2(0f, 0.5f);
             iconRect.anchorMax = new Vector2(0f, 0.5f);
             iconRect.pivot = new Vector2(0.5f, 0.5f);
-            iconRect.anchoredPosition = new Vector2(44f, 2f);
-            iconRect.sizeDelta = new Vector2(58f, 58f);
+            iconRect.anchoredPosition = new Vector2(50f, 2f);
+            iconRect.sizeDelta = new Vector2(68f, 68f);
 
             Image icon = iconGo.AddComponent<Image>();
             icon.sprite = coinSprite;
@@ -154,7 +169,7 @@ public class CoinHud : MonoBehaviour
         textRect.SetParent(self, false);
         textRect.anchorMin = Vector2.zero;
         textRect.anchorMax = Vector2.one;
-        textRect.offsetMin = new Vector2(80f, 0f);
+        textRect.offsetMin = new Vector2(92f, 0f);
         textRect.offsetMax = new Vector2(-10f, 0f);
 
         // 这里只显示阿拉伯数字，用内置字体即可（不依赖中文 TMP 字库）
@@ -166,10 +181,11 @@ public class CoinHud : MonoBehaviour
 
         valueText = textGo.AddComponent<Text>();
         valueText.font = font;
-        valueText.fontSize = 42;
+        valueText.fontSize = 50;
         valueText.fontStyle = FontStyle.Bold;
         valueText.alignment = TextAnchor.MiddleLeft;
-        valueText.color = new Color(0.36f, 0.23f, 0.11f, 1f);
+        // 底板是深青色，数字必须是亮色才看得清（原来的深褐色数字压上去几乎看不见）
+        valueText.color = new Color(0.98f, 1f, 0.97f, 1f);
         valueText.horizontalOverflow = HorizontalWrapMode.Overflow;
         valueText.verticalOverflow = VerticalWrapMode.Overflow;
         valueText.raycastTarget = false;

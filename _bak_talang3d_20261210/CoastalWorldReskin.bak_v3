@@ -1,0 +1,359 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// 「踏浪勇破难关」3D 河道换皮注入器（独立新文件）。
+///
+/// 玩法映射（只换视觉，不动任何玩法逻辑 / 碰撞判定）：
+/// - 原来的「马路」(Road 材质) 现在是「河道」——船行驶的区域；
+/// - 原来的「地块」(Land 材质) 现在是「河岸」——船不走的地方；
+/// - 原来的「车」现在是「冲锋小舟」（程序化建模的真船体网格）；
+/// - 原来的「巡逻行人」现在是「游泳的人」（浮在水面），碰撞判定原样保留——撞到仍算失败。
+///
+/// 约束：不改现有代码 / prefab / 场景 / .meta / OPS 配置；
+///       不碰碰撞体、Rigidbody、Animator、Car/Pedestrian 的移动与判定逻辑。
+/// </summary>
+public static class CoastalWorldReskin
+{
+    // ---- 河道 / 河岸 / 船 ----
+    private static readonly Color RiverColor = new Color(0.045f, 0.40f, 0.62f, 1f);
+    private static readonly Color BankColor = new Color(0.42f, 0.62f, 0.36f, 1f);
+    private static readonly Color BankSand = new Color(0.78f, 0.70f, 0.45f, 1f);
+    private static readonly Color LaneColor = new Color(0.80f, 0.94f, 0.92f, 1f);
+    private static readonly Color EscapeColor = new Color(1f, 0.76f, 0.30f, 1f);
+
+    private static readonly Color HullColor = new Color(0.10f, 0.68f, 0.78f, 1f);
+    private static readonly Color DeckColor = new Color(0.07f, 0.32f, 0.42f, 1f);
+    private static readonly Color CabinColor = new Color(0.96f, 0.99f, 0.95f, 1f);
+    private static readonly Color TrimColor = new Color(1f, 0.72f, 0.20f, 1f);
+    private static readonly Color FoamColor = new Color(0.88f, 1f, 0.98f, 1f);
+
+    private static readonly Color SwimSkin = new Color(1f, 0.80f, 0.60f, 1f);
+    private static readonly Color SwimCap = new Color(0.98f, 0.32f, 0.30f, 1f);
+    private static readonly Color SwimRingA = new Color(1f, 0.45f, 0.20f, 1f);
+    private static readonly Color SwimRingB = new Color(1f, 0.92f, 0.35f, 1f);
+
+    private const string BoatTag = "CoastalBoatVisual";
+    private const string SwimmerTag = "CoastalSwimmerVisual";
+
+    private static Material hullMat;
+    private static Material deckMat;
+    private static Material cabinMat;
+    private static Material trimMat;
+    private static Material foamMat;
+    private static Material skinMat;
+    private static Material capMat;
+    private static Material ringAMat;
+    private static Material ringBMat;
+    private static Texture2D riverTexture;
+    private static Material roadAsset;
+    private static CoastalDriver driver;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Bootstrap()
+    {
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        EnsureDriver();
+        Apply();
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        EnsureDriver();
+        Apply();
+    }
+
+    private static void EnsureDriver()
+    {
+        if (driver != null) return;
+        CoastalDriver found = Object.FindObjectOfType<CoastalDriver>();
+        if (found != null) { driver = found; return; }
+        GameObject host = new GameObject("CoastalWorldReskin");
+        Object.DontDestroyOnLoad(host);
+        driver = host.AddComponent<CoastalDriver>();
+    }
+
+    internal static void Apply()
+    {
+        BuildMaterials();
+        ApplySharedMaterials();
+        ApplyVisuals();
+    }
+
+    private static Material Make(Color color)
+    {
+        Shader shader = Shader.Find("Unlit/Color");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        Material m = new Material(shader);
+        m.name = "Coastal_" + color.ToString();
+        if (m.HasProperty("_Color")) m.color = color;
+        return m;
+    }
+
+    private static void BuildMaterials()
+    {
+        if (hullMat != null) return;
+        hullMat = Make(HullColor);
+        deckMat = Make(DeckColor);
+        cabinMat = Make(CabinColor);
+        trimMat = Make(TrimColor);
+        foamMat = Make(FoamColor);
+        skinMat = Make(SwimSkin);
+        capMat = Make(SwimCap);
+        ringAMat = Make(SwimRingA);
+        ringBMat = Make(SwimRingB);
+        riverTexture = BuildRiverTexture();
+    }
+
+    /// <summary>
+    /// 关键映射：Road 材质 = 河道（蓝），Land 材质 = 河岸（绿）。
+    /// 两者色相差异大，一眼分清哪里能行船、哪里是岸。
+    /// </summary>
+    private static void ApplySharedMaterials()
+    {
+        roadAsset = null;
+        Material[] all = Resources.FindObjectsOfTypeAll<Material>();
+        for (int i = 0; i < all.Length; i++)
+        {
+            Material m = all[i];
+            if (m == null) continue;
+            Color target;
+            bool hit = true;
+            switch (m.name)
+            {
+                case "Road": target = RiverColor; roadAsset = m; break;    // 马路 -> 河道
+                case "Land": target = BankColor; break;                    // 地块 -> 河岸
+                case "Land_Border": target = BankSand; break;              // 岸线 -> 沙滩
+                case "LaneLineMat": target = LaneColor; break;             // 车道线 -> 水面航标
+                case "EscapeTrigger": target = EscapeColor; break;
+                default: hit = false; target = Color.white; break;
+            }
+            if (!hit) continue;
+            if (m.HasProperty("_Color")) m.color = target;
+
+            if (roadAsset == m)
+            {
+                // 河道：水波纹理 + 微微自发光，颜色稳稳的蓝
+                if (riverTexture != null)
+                {
+                    m.mainTexture = riverTexture;
+                    m.mainTextureScale = new Vector2(2f, 2f);
+                }
+                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.62f);
+                if (m.HasProperty("_EmissionColor"))
+                {
+                    m.EnableKeyword("_EMISSION");
+                    m.SetColor("_EmissionColor", RiverColor * 0.35f);
+                }
+            }
+        }
+    }
+
+    private static void ApplyVisuals()
+    {
+        Car[] cars = Object.FindObjectsOfType<Car>();
+        for (int i = 0; i < cars.Length; i++) BuildBoat(cars[i].gameObject);
+        Pedestrian[] peds = Object.FindObjectsOfType<Pedestrian>();
+        for (int i = 0; i < peds.Length; i++) BuildSwimmer(peds[i].gameObject);
+    }
+
+    private static bool HasVisual(GameObject root, string tag)
+    {
+        if (root == null) return false;
+        Transform[] children = root.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < children.Length; i++)
+        {
+            if (children[i] != root && children[i].name == tag) return true;
+        }
+        return false;
+    }
+
+    /// <summary>把出租车换成冲锋小舟：禁用原模型渲染，挂程序化真船体网格。</summary>
+    private static void BuildBoat(GameObject car)
+    {
+        if (car == null || HasVisual(car, BoatTag)) return;
+
+        // 只隐藏网格渲染，保留 Animator / Collider / 箭头 SpriteRenderer
+        Renderer[] renderers = car.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r is MeshRenderer || r is SkinnedMeshRenderer) r.enabled = false;
+        }
+
+        Transform root = car.transform;
+
+        // 真船体网格（尖头宽尾，有舷墙与甲板），+z 为船头，与车前进方向一致
+        GameObject hull = new GameObject(BoatTag);
+        hull.transform.SetParent(root, false);
+        hull.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+        hull.transform.localScale = Vector3.one;
+        MeshFilter mf = hull.AddComponent<MeshFilter>();
+        mf.sharedMesh = BuildHullMesh();
+        MeshRenderer mr = hull.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = hullMat;
+
+        // 深色甲板内芯
+        Part(PrimitiveType.Cube, BoatTag, root,
+            new Vector3(0f, 0.17f, -0.06f), new Vector3(0.24f, 0.03f, 0.60f), deckMat);
+        // 白色驾驶舱
+        Part(PrimitiveType.Cube, BoatTag, root,
+            new Vector3(0f, 0.29f, -0.14f), new Vector3(0.18f, 0.20f, 0.26f), cabinMat);
+        // 金色舷缘
+        Part(PrimitiveType.Cube, BoatTag, root,
+            new Vector3(0f, 0.24f, 0.02f), new Vector3(0.34f, 0.03f, 0.60f), trimMat);
+        // 船头破浪白沫
+        for (int k = -1; k <= 1; k += 2)
+        {
+            Part(PrimitiveType.Sphere, BoatTag, root,
+                new Vector3(k * 0.11f, 0.055f, 0.50f), new Vector3(0.13f, 0.03f, 0.20f), foamMat);
+        }
+    }
+
+    private static GameObject Part(PrimitiveType type, string tag, Transform parent,
+        Vector3 pos, Vector3 scale, Material mat)
+    {
+        GameObject go = GameObject.CreatePrimitive(type);
+        Object.Destroy(go.GetComponent<Collider>());
+        go.name = tag;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localScale = scale;
+        MeshRenderer mr = go.GetComponent<MeshRenderer>();
+        if (mr != null) mr.sharedMaterial = mat;
+        return go;
+    }
+
+    /// <summary>
+    /// 把巡逻行人换成「游泳的人」：躺平浮在水面（头 + 泳帽 + 救生圈 + 露出的手臂）。
+    /// 注意：碰撞体与 Pedestrian 判定完全没动——撞到他仍然算失败。
+    /// </summary>
+    private static void BuildSwimmer(GameObject ped)
+    {
+        if (ped == null || HasVisual(ped, SwimmerTag)) return;
+
+        Renderer[] renderers = ped.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] is MeshRenderer || renderers[i] is SkinnedMeshRenderer)
+                renderers[i].enabled = false;
+        }
+
+        Transform root = ped.transform;
+
+        // 游泳圈：扁平双色圈
+        Part(PrimitiveType.Cylinder, SwimmerTag, root,
+            new Vector3(0f, 0.05f, 0f), new Vector3(0.42f, 0.03f, 0.42f), ringAMat);
+        Part(PrimitiveType.Cylinder, SwimmerTag, root,
+            new Vector3(0f, 0.075f, 0f), new Vector3(0.34f, 0.02f, 0.34f), ringBMat);
+        // 头 + 泳帽（露出水面）
+        Part(PrimitiveType.Sphere, SwimmerTag, root,
+            new Vector3(0f, 0.16f, 0.06f), new Vector3(0.17f, 0.17f, 0.17f), skinMat);
+        Part(PrimitiveType.Sphere, SwimmerTag, root,
+            new Vector3(0f, 0.23f, 0.05f), new Vector3(0.17f, 0.09f, 0.17f), capMat);
+        // 露出的手臂
+        Part(PrimitiveType.Cube, SwimmerTag, root,
+            new Vector3(-0.22f, 0.06f, 0.14f), new Vector3(0.11f, 0.05f, 0.20f), skinMat);
+        Part(PrimitiveType.Cube, SwimmerTag, root,
+            new Vector3(0.22f, 0.06f, 0.14f), new Vector3(0.11f, 0.05f, 0.20f), skinMat);
+    }
+
+    /// <summary>程序化建模冲锋小舟：6 个横截面构成尖头宽尾船体，含舷墙和甲板。</summary>
+    private static Mesh BuildHullMesh()
+    {
+        Vector3[] v =
+        {
+            new Vector3(-0.140f, 0.000f, -0.460f), new Vector3(0.140f, 0.000f, -0.460f),
+            new Vector3(-0.140f, 0.200f, -0.460f), new Vector3(0.140f, 0.200f, -0.460f),
+            new Vector3(-0.180f, 0.000f, -0.300f), new Vector3(0.180f, 0.000f, -0.300f),
+            new Vector3(-0.180f, 0.240f, -0.300f), new Vector3(0.180f, 0.240f, -0.300f),
+            new Vector3(-0.180f, 0.010f, -0.050f), new Vector3(0.180f, 0.010f, -0.050f),
+            new Vector3(-0.180f, 0.250f, -0.050f), new Vector3(0.180f, 0.250f, -0.050f),
+            new Vector3(-0.150f, 0.030f,  0.200f), new Vector3(0.150f, 0.030f,  0.200f),
+            new Vector3(-0.150f, 0.230f,  0.200f), new Vector3(0.150f, 0.230f,  0.200f),
+            new Vector3(-0.090f, 0.050f,  0.400f), new Vector3(0.090f, 0.050f,  0.400f),
+            new Vector3(-0.090f, 0.190f,  0.400f), new Vector3(0.090f, 0.190f,  0.400f),
+            new Vector3( 0.000f, 0.090f,  0.560f), new Vector3(0.000f, 0.090f,  0.560f),
+            new Vector3( 0.000f, 0.120f,  0.560f), new Vector3(0.000f, 0.120f,  0.560f),
+        };
+        int[] t =
+        {
+            0,5,1, 0,4,5, 0,2,6, 0,6,4, 1,5,7, 1,7,3, 2,3,7, 2,7,6,
+            4,9,5, 4,8,9, 4,6,10, 4,10,8, 5,9,11, 5,11,7, 6,7,11, 6,11,10,
+            8,13,9, 8,12,13, 8,10,14, 8,14,12, 9,13,15, 9,15,11, 10,11,15, 10,15,14,
+            12,17,13, 12,16,17, 12,14,18, 12,18,16, 13,17,19, 13,19,15, 14,15,19, 14,19,18,
+            16,21,17, 16,20,21, 16,18,22, 16,22,20, 17,21,23, 17,23,19, 18,19,23, 18,23,22,
+            0,1,3, 0,3,2,
+            // 反向面，保证任意俯视角度都可见
+            1,5,0, 5,4,0, 6,2,0, 4,6,0, 7,5,1, 3,7,1, 7,3,2, 6,7,2,
+            5,9,4, 9,8,4, 10,6,4, 8,10,4, 11,9,5, 7,11,5, 11,7,6, 10,11,6,
+            9,13,8, 13,12,8, 14,10,8, 12,14,8, 15,13,9, 11,15,9, 15,11,10, 14,15,10,
+            13,17,12, 17,16,12, 18,14,12, 16,18,12, 19,17,13, 15,19,13, 19,15,14, 18,19,14,
+            17,21,16, 21,20,16, 22,18,16, 20,22,16, 23,21,17, 19,23,17, 23,19,18, 22,23,18,
+            3,1,0, 2,3,0,
+        };
+        Mesh mesh = new Mesh();
+        mesh.vertices = v;
+        mesh.triangles = t;
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    /// <summary>河道水波纹理：深蓝到浅蓝的波纹，滚动形成流动感。</summary>
+    private static Texture2D BuildRiverTexture()
+    {
+        const int size = 128;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+        tex.wrapMode = TextureWrapMode.Repeat;
+        tex.filterMode = FilterMode.Bilinear;
+        Color[] pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float u = x / (float)size * Mathf.PI * 2f;
+                float v = y / (float)size * Mathf.PI * 2f;
+                float wave = Mathf.Sin(u * 3f + Mathf.Sin(v * 2f) * 1.3f)
+                           + Mathf.Sin(v * 6f + u * 0.6f) * 0.45f;
+                float k = Mathf.InverseLerp(-1.2f, 1.2f, wave);
+                pixels[y * size + x] = new Color(
+                    Mathf.Lerp(0.02f, 0.12f, k),
+                    Mathf.Lerp(0.24f, 0.58f, k),
+                    Mathf.Lerp(0.42f, 0.72f, k), 1f);
+            }
+        }
+        tex.SetPixels(pixels);
+        tex.Apply(true, false);
+        return tex;
+    }
+
+    private sealed class CoastalDriver : MonoBehaviour
+    {
+        private float offset;
+        private float guardTimer;
+
+        private void Start() { Apply(); }
+
+        private void Update()
+        {
+            if (roadAsset != null && roadAsset.mainTexture != null)
+            {
+                offset += Time.deltaTime * 0.012f;
+                if (offset > 1f) offset -= 1f;
+                roadAsset.mainTextureOffset = new Vector2(offset, offset * 0.5f);
+            }
+            // 关卡运行时才实例化车/人，周期补处理
+            guardTimer += Time.deltaTime;
+            if (guardTimer >= 1f)
+            {
+                guardTimer = 0f;
+                Car[] cars = Object.FindObjectsOfType<Car>();
+                for (int i = 0; i < cars.Length; i++) BuildBoat(cars[i].gameObject);
+                Pedestrian[] peds = Object.FindObjectsOfType<Pedestrian>();
+                for (int i = 0; i < peds.Length; i++) BuildSwimmer(peds[i].gameObject);
+            }
+        }
+    }
+}

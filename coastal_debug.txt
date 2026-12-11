@@ -1,0 +1,18 @@
+== CoastalWorldReskin diag 2026/12/10 17:40:41
+car=Car_LeftTurn L=1.00 carY=0.00
+hullMat shader=Standard color=RGBA(1.000, 0.930, 0.780, 1.000)
+road shader=Standard
+R: MeshRenderer 'CarBody' enabled=False y=0.10 mat=CarBody_Mat
+R: MeshRenderer 'TailLight' enabled=False y=0.12 mat=Car_Mat_Part_05
+R: MeshRenderer 'WFL' enabled=False y=0.05 mat=Car_Mat_Part_02
+R: MeshRenderer 'WFR' enabled=False y=0.05 mat=Car_Mat_Part_02
+R: MeshRenderer 'WRL' enabled=False y=0.05 mat=Car_Mat_Part_02
+R: MeshRenderer 'WRR' enabled=False y=0.05 mat=Car_Mat_Part_02
+R: SpriteRenderer 'TurnSprite' enabled=False y=0.19 mat=Sprites-Default
+R: MeshRenderer 'HullRim' enabled=True y=0.02 mat=Coastal_15_51_71
+R: MeshRenderer 'Hull' enabled=True y=0.04 mat=Coastal_255_237_198
+R: MeshRenderer 'CoastalBoatVisual' enabled=True y=0.28 mat=Coastal_255_117_40
+R: MeshRenderer 'CoastalBoatVisual' enabled=True y=0.32 mat=Coastal_15_66_91
+R: SpriteRenderer 'CoastalArrowVisual' enabled=True y=0.19 mat=Coastal_ArrowOverlay
+SPR: 'TurnSprite' enabled=False color=RGBA(1.000, 1.000, 1.000, 1.000) worldPos=(1.71, 0.19, 1.54) worldH=0.28
+SPR: 'CoastalArrowVisual' enabled=True color=RGBA(1.000, 1.000, 1.000, 1.000) worldPos=(1.79, 0.19, 1.45) worldH=1.39

@@ -20,6 +20,11 @@ using UnityEngine.UI;
 /// </summary>
 public static class ChuangJingReskin
 {
+    // 总开关：这套是「闯境跨越险阻」时期的换皮，现在由 TaLangReskin（踏浪勇破难关）全量接管。
+    // 两套同时跑会互相改写文案和字号（例如把结算横幅的 11.5 号标题抬到 24 号，撑破底板），
+    // 所以这里直接停用，只保留代码便于回滚：把 false 改成 true 即可恢复。
+    private static readonly bool Enabled = false;
+
     // ---- 新主题色：闯关挑战紫 / 蓝 ----
     private static readonly Color AccentBlue = new Color(0.25f, 0.58f, 1.00f, 1f);
     // 深底面板上用亮薰衣草色，保证换皮后文字仍然清晰
@@ -84,6 +89,10 @@ public static class ChuangJingReskin
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
     {
+        if (!Enabled)
+        {
+            return;   // 已由 TaLangReskin 接管
+        }
         SceneManager.sceneLoaded += OnSceneLoaded;
         EnsureDriver();
         Apply();
@@ -91,6 +100,10 @@ public static class ChuangJingReskin
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (!Enabled)
+        {
+            return;
+        }
         EnsureDriver();
         Apply();
     }
