@@ -13,7 +13,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: GamesForge
-  productName: "\u7247\u523B\u6B22\u6109\u8F7B\u677E\u6E38\u73A9"
+  productName: "\u7A81\u7834\u91CD\u91CD\u5C01\u9501"
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.13725491, g: 0.12156863, b: 0.1254902, a: 1}

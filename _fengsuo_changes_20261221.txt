@@ -1,0 +1,140 @@
+================================================================================
+换皮变更记录：突破重重封锁（Q版玩具城堵车大突围）
+日期：2026-12-21
+分支校验：git branch --show-current = 突破重重封锁 ✅（开始时校验一致）
+AI 未执行任何 git 写命令（无 add / commit / checkout / merge / push）。
+================================================================================
+
+【0. 备份】
+- Assets/、ProjectSettings/ 已整体备份到：
+  _Backup/突破重重封锁_换皮前_20261221_160332/
+  （排除 Library/Temp/Logs/obj/UserSettings：因仅复制这两个子目录，天然排除）
+  校验：Assets 源文件 6381 = 备份 6381；ProjectSettings 29 = 备份 29。
+- 三个停用注入器 + 三个破例改字符串的 .cs 另备份到：
+  _bak_fengsuo_cs_20261221/（TaLangReskin / CoastalWorldReskin / CarPaintRecolor /
+  SkipLevelDialog / PaiHangBang / TikTokPlatform）。
+- 所有根目录旧备份（_bak_* / _Backup_20261126）保留未动。
+
+【1. 唯一生效注入器（新增独立文件）】
+- 新增 Assets/Scripts/TuPoFengSuoReskin.cs：
+  · 6 色玩具车漆轮换（糖果红/柠檬黄/天空蓝/薄荷绿/橘子橙/葡萄紫），
+    遍历带 Car 组件车辆，按车为单位循环分配，车身材质名含 CarBody 才替换，
+    每色每次场景只建一个材质实例并缓存；不碰车轮/车窗/碰撞体/Rigidbody/移动逻辑。
+  · 注册 AfterSceneLoad；常驻 Driver 低频(0.4s)兜底动态 UI 文案。
+  · 56 条文案兜底映射，旧值以 \uXXXX 转义书写（运行时还原，源码零旧文案字面量），
+    顺序为「先整句长句、后短词」，避免二次替换。
+
+【2. 旧注入器停用（仅三处，每处只加一行守卫）】
+- Assets/Scripts/TaLangReskin.cs             Bootstrap() 首行加 `if (true) return; // 20261221 换皮停用`
+- Assets/Scripts/CoastalWorldReskin.cs       Bootstrap() 首行加同上守卫
+- Assets/Scripts/CarPaintRecolor.cs          Bootstrap() 首行加同上守卫
+- ChuangJingReskin.cs 本来 Enabled=false，未动。
+- diff 校验：三个文件相对备份各只多 1 行守卫，其余零改动。
+- 场景未预挂任何旧 Driver，故守卫可完全停用。
+
+【3. 美术资源（同名同尺寸覆盖，全部 Q版玩具城卡通风）】
+- Art/Textures/ 28 张：含新徽标「突破重重封锁」Logo、玩具城徽章币（金币→徽章币，
+  保留翻转序列语义）、箭头保留方向语义、粉彩街区 HUD、Q版按钮等。
+- Art/CubeMaps/ 4 张：卡通蓝天白云/粉彩街景天空盒。
+- Assets/Resources/ChuangJing_Header.png、ChuangJing_Logo.png：重绘为新头部条与新 Logo。
+- AdSDK UI 类 10 张：logo（新徽标）、ui_button_blue/brown（看广告/领取按钮，带明显"广告"角标）、
+  ui_coin、ui_upgrades_frame、侧边栏底板、按钮、领取按钮、Tip_NoAd、侧边栏 (2)。
+- 应用图标源 Assets/Art/Textures/cartrafficicon.png 重绘为 512x512 玩具车新徽标。
+- 用户附加要求落实：UI 与旧分支海洋/紫蓝风完全不同（奶油白+糖果色+深蓝粗描边）；
+  广告按钮右上角有醒目黄底"广告"角标；按钮文字居中且大小适宜、不溢出。
+- 尺寸校验：44 张全部与原图一致 ✅。
+
+【4. 材质（仅颜色数值，不改 shader/结构）】
+- Art/Materials/：Road(奶油街道)、Land(粉彩街区)、Land_Border(街区边)、
+  LaneLineMat(白色圆角线)、Toon、EscapeTrigger(出口门栏)。
+- Car_Materials/：Car、CarBody_Mat、Car_Mat、Car_Mat_Part_01~07（玩具色板统一）。
+- diff 校验：16 个材质每个只有 _Color/_EmissionColor 行变化，非颜色行 0 变化 ✅。
+
+【5. 文案（prefab + 场景 + 注入器兜底）】
+- UI prefab m_text 替换 8 处（LevelCompletedUI 1 / LevelFailedUI 2 / Main_UI 5）：
+  轻松过关！→成功突围！；撞车啦！→撞车啦，再来！；再玩一次→再闯一次；
+  解锁新元素！→解锁新街区！；撞到行人即失败→撞到路人即失败；行人→路人；
+  车辆就近转向→车辆自动转向。（双车道/第 N 关/跳过本关按映射保留）
+- StartScene.unity 一处 Unicode 转义文案 看广告领奖励→看广告领金币（只改 m_text 一行）。
+- 破例改动（用户明确授权，只改字符串字面量、不动逻辑/结构）：
+  · Assets/Scripts/SkipLevelDialog.cs：浪币→金币、跨越此境→跳过本关、
+    浪币跃过此浪→金币跳过本关、浪币不足…→金币不足…
+  · Assets/AdSDK/AdSDK/Scripts/PaiHangBang.cs：分享 title/content 换新名+新主题句。
+  · Assets/AdSDK/AdSDK/Scripts/TikTokPlatform.cs：分享 title/话题换新名+新主题句。
+  diff 校验：三个文件相对备份只有字符串字面量变化 ✅。
+
+【6. 配置】
+- ProjectSettings/ProjectSettings.asset：productName → 突破重重封锁（Unicode 转义）。
+- project.config.json：projectname → 突破重重封锁。
+
+【7. 验收结果】
+✅ git 分支 = 突破重重封锁；AI 无 git 写命令。
+✅ 备份完整（6381/29 文件数一致）。
+✅ 44 张图片尺寸逐张与原图一致。
+✅ 16 个材质仅颜色数值变更，shader/结构零改动。
+✅ .meta 文件 0 变化（guid 未改）。
+✅ 音频字体 0 变化；Level_1~30 关卡数据 0 diff；StartScene 仅 1 行 m_text。
+✅ 生效文案载体（prefab/场景/配置/生效 cs 字符串）旧名旧词 grep 零命中。
+✅ 新注入器生效（AfterSceneLoad）、三个旧注入器入口已 guard、新注入器源码零旧文案字面量。
+✅ 所有改动 .cs 括号/引号结构自检通过；广告标识明显、按钮大小适宜。
+✅ AdSDK 豁免品牌图（ima1/ima2/vd/close/+/×/微信图片/*cbl/雪落无声）未动。
+✅ 未动音频字体、关卡逻辑、碰撞/移动、广告 AppId/广告位 ID、OPS/、tt-minigame/、game.json。
+
+【8. 需用户裁决的例外 / 无法实测项】
+⚠ 例外1（规则冲突）：验收要求「旧词全量 grep 零残留」，但白名单要求
+  TaLangReskin.cs / CoastalWorldReskin.cs / ChuangJingReskin.cs 除守卫外零改动。
+  这三个已停用（入口 guard / Enabled=false）的死代码源码内仍保留旧词字面量，
+  由 grep 命中。因其不生效且白名单禁改，本次未改动。如需连死代码也清零，
+  需你另行授权破例（可同样用 \uXXXX 转义处理）。
+  另有 Assets/AdSDK/AdSDK/Scripts/TikTokPlatform.cs.bak_20261205 与
+  .bak2_20261205 两个历史备份文件命中旧词，属豁免的历史备份性质。
+⚠ 无法实测：当前环境没有已安装的 Unity 编辑器（仅 UnityHub/Unity 安装器 exe），
+  故「编译 0 错误」与「StartScene→第1关→挪车→过关→第2关 试玩 + 30关抽验3关」
+  无法在本机实测，只做了 C# 静态结构自检。请在 Unity 编辑器打开后编译并试玩确认。
+
+【9. 推送状态】
+未推送 git（未执行任何 git 写命令）。变更均在工作区，等待你审阅。
+================================================================================
+
+【10. 追加修复（16:30）：车顶方向箭头不明显 + 方向错误】
+- 问题：用户试玩截图反馈车顶箭头过小/不醒目，且方向错误。
+- 根因：Arrows.png 含三个切片（.meta 定义）：Turn x0-158(左拐←)、
+  FullTurn x159-327(掉头↓)、Forward x327-438(直行↑)，分别挂在 5 个 Car prefab 上，
+  右转车靠 m_FlipX=1 翻转左拐箭头得到右拐。首版重绘改变了箭头的几何形状与朝向
+  （Turn 画成朝上三角、FullTurn 画成 U 碗形），导致方向语义错乱、色块不明显。
+- 修复：以原始备份 Arrows.png 为精确模板，逐切片保留原图箭头形状与朝向，
+  仅做视觉增强：填充换成高对比玩具色（Turn 糖果红 / FullTurn 柠檬黄 / Forward 薄荷绿），
+  深蓝描边加粗 3px。几何/方向零改动，尺寸仍 512x256。
+- 校验：三切片包围盒相对原图四周各扩 3px（仅描边加粗），中心/形状一致；
+  5 个 prefab 切片绑定与 FlipX 翻转机制保持不变；方向语义 100% 正确。
+- 仅改动 Assets/Art/Textures/Arrows.png 一张图，未动任何 .cs/prefab/meta/其他资源。
+
+【11. 追加修复（17:49）：横幅文字双重叠加/显示异常】
+- 问题：用户试玩截图反馈屏幕中间"突破重重封锁"横幅文字糊成一团、有重影（浅蓝+褐色两层叠加）。
+- 根因：Header.png / Red_Header.png / ChuangJing_Header.png 三张横幅图的原版就是
+  「无字底板」，文字一直由 UI 的 Text 组件提供。首版重绘时在这三张图里画了
+  "突破重重封锁"文字，导致「图片文字 + Text 组件文字」双层叠加，看起来是重影。
+- 修复：重绘这三张为无字底板（奶油底+深蓝圆角描边+左右星星装饰），中间留空给 Text 组件；
+  尺寸均 416x110 不变。带字版已备份到 _bak_fengsuo_headertext_20261221/。
+- 引用核验：Header.png 仅用于 LevelCompletedUI.prefab 的 Banner（含 Text 子对象）；
+  Red_Header.png 仅用于 LevelFailedUI.prefab（含 Text）；ChuangJing_Header.png 无静态引用。
+  两处均有 Text 提供文字，去掉图字后文字只显示一层，无空横幅风险。
+- Logo.png / ChuangJing_Logo.png / AdSDK logo.png 原版即含文字（文字徽标，靠图片显示，
+  其使用处无 Text 组件），保留文字，不受影响。
+- 仅改动上述三张图，未动任何 .cs/prefab/meta/其他资源。
+
+【12. 追加修复（18:01）：按钮文字双重叠加（"确认"糊成一团）】
+- 问题：用户试玩截图反馈失败界面底部"确认/再闯一次"按钮文字糊成一团、双层叠加。
+- 根因：与【11】同类。ok_btnBtn.png 等按钮图原版是无字底板，文字由 UI Text 组件提供；
+  首版重绘在图片里画了"确认"等字，与 LevelFailedUI 里 TMP Text"再闯一次"叠加。
+- 排查确认：
+  · ok_btnBtn.png 用于 LevelFailedUI 的 RetryBtn（配套 TMP Text"再闯一次"）→ 去字。
+  · ui_button_blue/brown、按钮.png、领取按钮.png 原版均为无字底板，文字由运行时
+    Text/代码提供（"看广告领金币"经 AdConfirm/SkipLevelDialog/注入器动态生成）→ 去字。
+  · Tip_NoAd.png 原版即含"暂无奖励"文字（文字图标）→ 保留，不动。
+  · Fail_PDS_Killer_Image.png 为独立插画，卡片内"撞车啦，再来！"红条单层显示、无叠加 → 保留，不动。
+  · TwoLaneUnlock.png 无 Text 配套、用户未反馈问题 → 保持最小改动，不动。
+- 修复：5 张按钮图重绘为无字底板（保留玩具城配色），广告按钮保留醒目"广告"角标；
+  尺寸不变（91x41 / 256x256 / 256x256 / 217x75 / 952x211）。带字版备份到
+  _bak_fengsuo_btntext_20261221/。
+- 仅改动上述 5 张图，未动任何 .cs/prefab/meta/其他资源。

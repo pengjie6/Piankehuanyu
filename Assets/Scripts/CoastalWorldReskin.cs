@@ -61,6 +61,7 @@ public static class CoastalWorldReskin
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
     {
+        if (true) return; // 20261221 换皮停用
         SceneManager.sceneLoaded += OnSceneLoaded;
         EnsureDriver();
         Apply();
